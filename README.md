@@ -206,6 +206,25 @@ environment:
    - 自己加字体：把 `.woff2/.ttf/.otf` 放进 `data/fonts/`，播放器会自动加载
    - 代价：镜像多约 6.7 MB（wasm + 字体），首次启用要加载 WASM
 
+## 本地产物清理
+
+配置页（`/admin` → 配置）的「本地产物」面板可以查看并清理本地缓存：
+
+| 产物 | 位置 | 清理后 |
+| --- | --- | --- |
+| 兼容产物（MKV→MP4） | `data/remux/` | 再次播放自动重新转封装；已上传 WebDAV 的不受影响 |
+| 字幕缓存 | `data/subs/` | 需要时重新转换/抽取 |
+| TMDB 缓存 | `data/tmdb-cache.json` | 下次同步重新拉取 |
+
+接口：
+
+```http
+GET  /api/admin/artifacts              → { items:[{key,label,files,bytes}], totalBytes, totalFiles }
+POST /api/admin/cleanup { targets: [] } → { freed, deleted, perTarget, items }
+```
+
+`targets` 取 `compat` / `subs` / `tmdb`，或 `all` 表示全部。
+
 ## 兼容模式（iOS / Safari 放不了 MKV）
 
 iOS / iPadOS 上所有浏览器（Safari、Chrome、"Gear" 等）都是 WebKit 内核，**不支持 MKV 容器**——即使视频轨是 HEVC 也放不出来，表现就是左下角一直转圈。

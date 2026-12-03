@@ -1107,3 +1107,36 @@ textarea {
 }
 .accent-swatch:hover { border-color: var(--text); }
 .accent-swatch.active { border-color: var(--text); box-shadow: 0 0 0 2px var(--panel); }
+
+/* 本地产物清理 */
+.artifact-list { display: flex; flex-direction: column; gap: 8px; }
+.artifact-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+.artifact-row label {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  min-width: 0;
+  text-align: left;
+  color: var(--text);
+  font-size: 13px;
+}
+.artifact-row input[type="checkbox"] { width: auto; flex: none; margin: 0; }
+.artifact-row label .name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.artifact-row .name { font-size: 13px; }
+.artifact-row .size { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.artifact-row.empty { opacity: 0.55; }
+.artifact-foot { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.artifact-foot .hint { margin: 0; }
+.btn.danger { border-color: color-mix(in srgb, var(--danger) 60%, transparent); color: var(--danger); }
+.btn.danger:hover { background: color-mix(in srgb, var(--danger) 16%, transparent); }

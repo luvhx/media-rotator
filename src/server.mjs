@@ -470,6 +470,100 @@ export function createApp(baseConfig) {
 
   /* ------------------------- 管理 API ------------------------- */
 
+
+  /* ---------------------------- 本地产物 ---------------------------- */
+
+  /** 可清理的本地产物目录 */
+  function artifactDirs() {
+    const dataDir = path.dirname(state.config.paths.library);
+    return [
+      { key: 'compat', label: '兼容产物（MKV→MP4 转封装）', dir: path.join(dataDir, 'remux') },
+      { key: 'subs', label: '字幕缓存', dir: path.join(dataDir, 'subs') },
+      { key: 'tmdb', label: 'TMDB 缓存', dir: path.join(dataDir, 'tmdb-cache.json'), file: true },
+    ];
+  }
+
+  function dirStats(entry) {
+    const out = { key: entry.key, label: entry.label, files: 0, bytes: 0 };
+    try {
+      if (entry.file) {
+        const st = fs.statSync(entry.dir);
+        out.files = 1;
+        out.bytes = st.size;
+        return out;
+      }
+      for (const name of fs.readdirSync(entry.dir)) {
+        try {
+          const st = fs.statSync(path.join(entry.dir, name));
+          if (!st.isFile()) continue;
+          out.files += 1;
+          out.bytes += st.size;
+        } catch {
+          /* ignore */
+        }
+      }
+    } catch {
+      /* 目录不存在 = 空 */
+    }
+    return out;
+  }
+
+  /** 删除某个目录里的普通文件，返回删除数量与释放字节 */
+  function cleanEntry(entry) {
+    let deleted = 0;
+    let freed = 0;
+    const root = path.resolve(entry.file ? path.dirname(entry.dir) : entry.dir);
+    try {
+      if (entry.file) {
+        const st = fs.statSync(entry.dir);
+        fs.unlinkSync(entry.dir);
+        return { deleted: 1, freed: st.size };
+      }
+      for (const name of fs.readdirSync(entry.dir)) {
+        const target = path.join(entry.dir, name);
+        try {
+          const st = fs.lstatSync(target);
+          if (!st.isFile()) continue;
+          if (!path.resolve(target).startsWith(root + path.sep)) continue;
+          fs.unlinkSync(target);
+          deleted += 1;
+          freed += st.size;
+        } catch {
+          /* 单个失败不影响其它 */
+        }
+      }
+    } catch {
+      /* 目录不存在 */
+    }
+    return { deleted, freed };
+  }
+
+  function apiAdminArtifacts(res) {
+    const items = artifactDirs().map((e) => dirStats(e));
+    return json(res, {
+      items,
+      totalBytes: items.reduce((a, i) => a + i.bytes, 0),
+      totalFiles: items.reduce((a, i) => a + i.files, 0),
+    });
+  }
+
+  async function apiAdminCleanup(req, res) {
+    const body = await readJson(req);
+    const wanted = Array.isArray(body?.targets) ? body.targets : [];
+    const entries = artifactDirs();
+    const picked = wanted.includes('all') ? entries : entries.filter((e) => wanted.includes(e.key));
+    if (picked.length === 0) throw new HttpError(400, '没有选择要清理的产物');
+    const perTarget = [];
+    for (const entry of picked) {
+      const r = cleanEntry(entry);
+      perTarget.push({ key: entry.key, label: entry.label, ...r });
+    }
+    const freed = perTarget.reduce((a, p) => a + p.freed, 0);
+    const deleted = perTarget.reduce((a, p) => a + p.deleted, 0);
+    console.log(`[cleanup] 清理 ${deleted} 个文件，释放 ${(freed / 1024 / 1024).toFixed(1)} MB`);
+    return json(res, { ok: true, freed, deleted, perTarget, items: artifactDirs().map((e) => dirStats(e)) });
+  }
+
   function adminState() {
     const cfg = state.config;
     const lib = state.library;
@@ -1107,6 +1201,8 @@ export function createApp(baseConfig) {
       if (pathname === '/api/admin/resolve-pool' && req.method === 'POST') return json(res, apiAdminResolvePool(await readJson(req)));
       if (pathname === '/api/admin/series') return await apiAdminSeriesList(url, res);
       if (pathname === '/api/admin/posters') return await apiAdminPosters(url, res);
+      if (pathname === '/api/admin/artifacts') return apiAdminArtifacts(res);
+      if (pathname === '/api/admin/cleanup' && req.method === 'POST') return await apiAdminCleanup(req, res);
       if (pathname.startsWith('/api/admin/series/')) {
         const rest = pathname.slice('/api/admin/series/'.length);
         if (rest.endsWith('/tmdb') && req.method === 'POST') {

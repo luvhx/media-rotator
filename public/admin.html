@@ -107,6 +107,22 @@
         </div>
 
         <div class="panel">
+          <div class="panel-head">
+            <h2>本地产物</h2>
+            <span class="grow"></span>
+            <button class="btn ghost small" id="artifactsRefresh" type="button">刷新</button>
+          </div>
+          <div class="artifact-list" id="artifactList"><p class="hint">加载中…</p></div>
+          <div class="artifact-foot">
+            <span class="hint" id="artifactTotal">—</span>
+            <span class="grow"></span>
+            <button class="btn danger" id="cleanupSelected" type="button">清理选中</button>
+            <button class="btn ghost" id="cleanupAll" type="button">全部清理</button>
+          </div>
+          <p class="hint">清理只删本地缓存：转封装产物再次播放会自动重建（若已上传到 WebDAV 则不受影响）；字幕缓存会按需重新转换。</p>
+        </div>
+
+        <div class="panel">
           <div class="panel-head"><h2>WebDAV 源</h2></div>
           <div class="form-grid">
             <label>地址 <input id="cfg-baseUrl" placeholder="http://主机:端口/dav/路径" /></label>

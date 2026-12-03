@@ -496,6 +496,18 @@ function bindConfigForm() {
   $('#cfg-ui-accent-text')?.addEventListener('change', (e) => setAccent(e.target.value.trim()));
   for (const sw of $$('.accent-swatch')) sw.addEventListener('click', () => setAccent(sw.dataset.color));
 
+  $('#artifactsRefresh')?.addEventListener('click', () => loadArtifacts());
+  $('#cleanupSelected')?.addEventListener('click', () => {
+    const keys = $('#artifactList input[type=checkbox]').filter((i) => i.checked && !i.disabled).map((i) => i.dataset.key);
+    if (keys.length === 0) return toast('先勾选要清理的产物', 'err');
+    if (!confirm(`确定清理选中的 ${keys.length} 类产物？本地缓存删除后需要时会重新生成。`)) return;
+    runCleanup(keys);
+  });
+  $('#cleanupAll')?.addEventListener('click', () => {
+    if (!confirm('确定清理全部本地产物？转封装与字幕缓存删除后需要时会重新生成。')) return;
+    runCleanup(['all']);
+  });
+
   $('#cfg-subs').addEventListener('change', (e) => {
     S.draft.subtitles = { enabled: e.target.checked };
     markDirty('config');
@@ -1359,6 +1371,66 @@ function openPresets() {
 
 /* ------------------------------ 渲染调度 ------------------------------ */
 
+
+/* ------------------------------ 本地产物清理 ------------------------------ */
+
+const fmtBytes = (n) => {
+  if (!Number.isFinite(n) || n <= 0) return '0 B';
+  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  let v = n;
+  while (v >= 1024 && i < units.length - 1) {
+    v /= 1024;
+    i += 1;
+  }
+  return `${v >= 100 ? v.toFixed(0) : v.toFixed(1)} ${units[i]}`;
+};
+
+function renderArtifacts(data) {
+  const list = $('#artifactList');
+  if (!list) return;
+  list.innerHTML = '';
+  const items = data.items || [];
+  for (const item of items) {
+    const row = el('div', { class: 'artifact-row' + (item.files ? '' : ' empty') });
+    const input = el('input', { type: 'checkbox', 'data-key': item.key });
+    input.checked = item.files > 0;
+    input.disabled = item.files === 0;
+    const label = el('label', {}, input, el('span', { class: 'name' }, item.label));
+    row.append(label, el('span', { class: 'size' }, `${item.files} 个 · ${fmtBytes(item.bytes)}`));
+    list.append(row);
+  }
+  if (items.length === 0) list.append(el('p', { class: 'hint' }, '没有可清理的产物'));
+  const total = $('#artifactTotal');
+  if (total) total.textContent = `合计 ${data.totalFiles || 0} 个文件 · ${fmtBytes(data.totalBytes || 0)}`;
+}
+
+async function loadArtifacts() {
+  const list = $('#artifactList');
+  if (list && !list.children.length) list.append(el('p', { class: 'hint' }, '加载中…'));
+  try {
+    const data = await api('/api/admin/artifacts');
+    renderArtifacts(data);
+  } catch (err) {
+    if (list) list.innerHTML = '';
+    if (list) list.append(el('p', { class: 'hint' }, `读取失败：${err.message}`));
+  }
+}
+
+async function runCleanup(targets) {
+  const buttons = [$('#cleanupAll'), $('#cleanupSelected')];
+  for (const b of buttons) if (b) b.disabled = true;
+  try {
+    const resp = await api('/api/admin/cleanup', { method: 'POST', body: { targets } });
+    renderArtifacts(resp);
+    toast(`已清理 ${resp.deleted} 个文件，释放 ${fmtBytes(resp.freed)}`, 'ok');
+  } catch (err) {
+    toast(`清理失败：${err.message}`, 'err');
+  } finally {
+    for (const b of buttons) if (b) b.disabled = false;
+  }
+}
+
 function switchTab(tab, { updateHash = true } = {}) {
   S.tab = tab;
   if (updateHash && typeof location !== 'undefined') {
@@ -1383,6 +1455,7 @@ function switchTab(tab, { updateHash = true } = {}) {
     runPreview();
   }
   if (tab === 'overview') renderOverview();
+  if (tab === 'config') loadArtifacts();
 }
 
 function renderAll() {

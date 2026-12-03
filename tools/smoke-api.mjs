@@ -89,5 +89,40 @@ for (const p of ['/', '/app.js', '/style.css']) {
 check((await fetch(base + '/stream/deadbeef')).status === 404, '未知 fileId → 404');
 check((await fetch(base + '/api/now?channel=nope')).status === 404, '未知频道 → 404');
 
+
+// 本地产物统计与清理
+{
+  const { writeFileSync, mkdirSync, existsSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const remuxDir = join('data', 'remux');
+  mkdirSync(remuxDir, { recursive: true });
+  const probe = join(remuxDir, 'smoke-probe.mp4');
+  writeFileSync(probe, Buffer.alloc(4096, 7));
+
+  const before = await (await fetch(base + '/api/admin/artifacts')).json();
+  const compat = (before.items || []).find((i) => i.key === 'compat');
+  check(Boolean(compat) && compat.files >= 1 && compat.bytes >= 4096, '产物统计包含兼容产物', compat && `${compat.files} 个 ${compat.bytes} 字节`);
+
+  const clean = await fetch(base + '/api/admin/cleanup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targets: ['compat'] }),
+  });
+  const cleanJson = await clean.json();
+  check(clean.status === 200 && cleanJson.deleted >= 1 && cleanJson.freed >= 4096, '清理兼容产物', `删除 ${cleanJson.deleted} 释放 ${cleanJson.freed}`);
+  check(!existsSync(probe), '清理后探测文件已被删除');
+
+  const after = await (await fetch(base + '/api/admin/artifacts')).json();
+  const compatAfter = (after.items || []).find((i) => i.key === 'compat');
+  check(compatAfter && compatAfter.files === 0, '清理后兼容产物归零');
+
+  const bad = await fetch(base + '/api/admin/cleanup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ targets: ['nope'] }),
+  });
+  check(bad.status === 400, '未知清理目标 → 400');
+}
+
 console.log(fails === 0 ? '\n端到端全部通过 ✓' : `\n${fails} 项失败 ✗`);
 process.exit(fails ? 1 : 0);
