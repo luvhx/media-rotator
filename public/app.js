@@ -232,10 +232,7 @@ function applyOff() {
   const when = document.createElement('p');
   when.className = 'off-time';
   when.textContent = next ? `下一档 ${fmtHHMM(next.startsAt)} · ${next.series}` : '暂无后续节目';
-  const tip = document.createElement('p');
-  tip.className = 'hint';
-  tip.textContent = '节目单按整点 / 半点对齐，空出来的时段留白。';
-  if (offBox) offBox.append(title, when, tip);
+  if (offBox) offBox.append(title, when);
 
   $('seriesName').textContent = '暂停播出';
   $('epLabel').textContent = '';
