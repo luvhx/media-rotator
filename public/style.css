@@ -986,3 +986,73 @@ a.ghost.link {
   cursor: pointer;
 }
 .theme-pick select:hover { border-color: var(--accent); }
+
+/* 待机屏（留空时段）：倒计时 + 下一档预告 */
+.standby-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+}
+.standby-countdown {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  color: rgba(255, 255, 255, 0.62);
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+.standby-countdown .cd-time {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+.standby-info {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  max-width: 520px;
+  text-align: left;
+}
+.standby-poster {
+  flex: none;
+  width: 76px;
+  height: 104px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel-2);
+  border: 1px solid var(--line);
+  display: grid;
+  place-items: center;
+}
+.standby-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.standby-poster.placeholder {
+  font-size: 30px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.5);
+  background: rgba(255, 255, 255, 0.06);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.standby-meta { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.standby-series {
+  font-size: 18px;
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 420px;
+}
+.standby-ep { font-size: 13px; color: rgba(255, 255, 255, 0.7); }
+.standby-when { font-size: 12.5px; color: rgba(255, 255, 255, 0.8); }
+@media (max-width: 520px) {
+  .standby-countdown .cd-time { font-size: 34px; }
+  .standby-info { flex-direction: column; text-align: center; }
+  .standby-series { max-width: 100%; white-space: normal; }
+}

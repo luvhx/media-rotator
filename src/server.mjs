@@ -235,8 +235,10 @@ export function createApp(baseConfig) {
     }
     const ep = item.episode;
     const view = episodeView(ep);
+    const poster = ep.seriesId ? state.tmdbIndex?.get(ep.seriesId)?.poster || null : null;
     return {
       ...view,
+      poster,
       startsAt: item.startsAt,
       endsAt: item.endsAt,
       durationMs: item.durationMs,

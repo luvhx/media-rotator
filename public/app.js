@@ -203,6 +203,24 @@ function applyNow(prevFileId) {
 }
 
 /** 留空时段：停播并显示下一档 */
+/** 待机倒计时（tick 每秒调用） */
+function updateOffCountdown(next) {
+  const el = typeof document !== 'undefined' ? document.getElementById('offCountdown') : null;
+  if (!el) return;
+  if (!next || !next.startsAt) {
+    el.textContent = '--:--';
+    return;
+  }
+  const left = Math.max(0, next.startsAt - serverNow());
+  const total = Math.floor(left / 1000);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  el.textContent = h > 0
+    ? `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
+    : `${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+}
+
 function applyOff() {
   const data = state.now;
   state.wasOff = true;
@@ -226,13 +244,69 @@ function applyOff() {
     offBox.innerHTML = '';
   }
   const next = data.next?.[0];
-  const title = document.createElement('p');
-  title.className = 'off-title';
-  title.textContent = '暂停播出';
-  const when = document.createElement('p');
-  when.className = 'off-time';
-  when.textContent = next ? `下一档 ${fmtHHMM(next.startsAt)} · ${next.series}` : '暂无后续节目';
-  if (offBox) offBox.append(title, when);
+  if (offBox) {
+    offBox.innerHTML = '';
+    const card = document.createElement('div');
+    card.className = 'standby-card';
+
+    const countdown = document.createElement('div');
+    countdown.className = 'standby-countdown';
+    const cdLabel = document.createElement('span');
+    cdLabel.className = 'cd-label';
+    cdLabel.textContent = next ? '待机中' : '暂停播出';
+    const cdTime = document.createElement('span');
+    cdTime.className = 'cd-time';
+    cdTime.id = 'offCountdown';
+    cdTime.textContent = '--:--';
+    const cdAfter = document.createElement('span');
+    cdAfter.className = 'cd-label';
+    cdAfter.textContent = next ? '后继续' : '';
+    countdown.append(cdLabel, cdTime, cdAfter);
+
+    const info = document.createElement('div');
+    info.className = 'standby-info';
+    const poster = document.createElement('div');
+    poster.className = 'standby-poster';
+    if (next?.poster) {
+      const img = document.createElement('img');
+      img.src = next.poster;
+      img.alt = next.series || '';
+      img.onerror = () => {
+        poster.innerHTML = '';
+        poster.textContent = (next.series || '待').slice(0, 1);
+        poster.classList.add('placeholder');
+      };
+      poster.append(img);
+    } else if (next) {
+      poster.textContent = (next.series || '待').slice(0, 1);
+      poster.classList.add('placeholder');
+    }
+
+    const meta = document.createElement('div');
+    meta.className = 'standby-meta';
+    if (next) {
+      const name = document.createElement('div');
+      name.className = 'standby-series';
+      name.textContent = next.series || '';
+      const ep = document.createElement('div');
+      ep.className = 'standby-ep';
+      ep.textContent = `S${String(next.season || 1).padStart(2, '0')}E${String(next.episode || 0).padStart(2, '0')}${next.title ? ' · ' + next.title : ''}`;
+      const when = document.createElement('div');
+      when.className = 'standby-when';
+      when.textContent = `${fmtHHMM(next.startsAt)} 开播 · ${Math.round((next.durationMs || 0) / 60000)} 分钟`;
+      meta.append(name, ep, when);
+    } else {
+      const name = document.createElement('div');
+      name.className = 'standby-series';
+      name.textContent = '暂无后续节目';
+      meta.append(name);
+    }
+
+    info.append(poster, meta);
+    card.append(countdown, info);
+    offBox.append(card);
+    updateOffCountdown(next);
+  }
 
   $('seriesName').textContent = '暂停播出';
   $('epLabel').textContent = '';
@@ -789,7 +863,10 @@ function goLive() {
 function tick() {
   renderCue();
   const item = state.now?.now;
-  if (!item) return;
+  if (!item) {
+    if (state.now?.off) updateOffCountdown(state.now.next?.[0]);
+    return;
+  }
   const nowMs = serverNow();
   const remainingMs = item.endsAt - nowMs;
 
